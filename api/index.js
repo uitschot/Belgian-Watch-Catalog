@@ -190,12 +190,14 @@ async function handle(req, res) {
         const items = await kijkwaarItems();
         const it = items.find((x) => (x.slugHint || x.title) === key || x.title === key);
         const title = it?.title || key;
+        const link = it?.url || c.searchLink(title);
         return send({
           meta: {
             id, type, name: title,
             poster: it?.image || undefined,
             description: it?.synopsis || undefined,
-            website: it?.url || c.searchLink(title),
+            website: link,
+            links: [{ name: `Kijk op ${c.name}`, category: 'Streaming', url: link }],
           },
         });
       }
@@ -203,6 +205,7 @@ async function handle(req, res) {
       const mt = type === 'series' ? 'tv' : 'movie';
       const item = await tmdb(`/${mt}/${key}`, { language: 'nl-BE' });
       const title = mt === 'tv' ? item.name : item.title;
+      const link = c.searchLink(title);
       return send({
         meta: {
           id, type, name: title,
@@ -211,7 +214,8 @@ async function handle(req, res) {
           description: item.overview,
           releaseInfo: (mt === 'tv' ? item.first_air_date : item.release_date) || '',
           imdbRating: String(item.vote_average?.toFixed(1) ?? ''),
-          website: c.searchLink(title),
+          website: link,
+          links: [{ name: `Kijk op ${c.name}`, category: 'Streaming', url: link }],
         },
       });
     } catch (e) {
