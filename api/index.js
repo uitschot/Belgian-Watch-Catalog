@@ -20,6 +20,14 @@ const KIJKWAAR_CATALOG_URL =
   'https://ferdau.github.io/kijkwaar/data/catalog.json';
 
 const KIJKWAAR_PROVIDERS = {
+  vrtmax: {
+    name: 'VRT MAX',
+    searchLink: (q) => `https://www.vrt.be/vrtnu/zoeken/?q=${encodeURIComponent(q)}`,
+  },
+  vtmgo: {
+    name: 'VTM GO',
+    searchLink: (q) => `https://www.vtmgo.be/zoeken?q=${encodeURIComponent(q)}`,
+  },
   streamz: {
     name: 'Streamz',
     searchLink: (q) => `https://www.streamz.be/zoeken?q=${encodeURIComponent(q)}`,
@@ -59,7 +67,7 @@ function manifest() {
   }
   return {
     id: 'tmdb-be-watch-catalog',
-    version: '1.1.0',
+    version: '1.2.0',
     name: 'Belgian Streaming Catalog (TMDB)',
     description: 'VRT MAX, VTM GO, Streamz en Play via publieke TMDB- en KijkWaar-data. Deeplinks, geen streams.',
     types: ['series', 'movie'],
@@ -135,7 +143,11 @@ async function handle(req, res) {
     const providerKey = id.replace(/-(series|movie)$/, '');
     try {
       if (KIJKWAAR_PROVIDERS[providerKey]) {
-        return send({ metas: await kijkwaarCatalog(providerKey, type) });
+        const metas = await kijkwaarCatalog(providerKey, type);
+        // KijkWaar is de hoofdborn; TMDB alleen als noodplan bij leeg resultaat
+        if (metas.length || !CONFIG[providerKey]) {
+          return send({ metas });
+        }
       }
       const c = CONFIG[providerKey];
       if (!c) return send({ metas: [] });
@@ -174,7 +186,7 @@ async function handle(req, res) {
     const c = CONFIG[prefix] || KIJKWAAR_PROVIDERS[prefix];
     if (!c) return send({ meta: null }, 404);
     try {
-      if (KIJKWAAR_PROVIDERS[prefix] && !CONFIG[prefix]) {
+      if (!/^\d+$/.test(key || '')) {
         const items = await kijkwaarItems();
         const it = items.find((x) => (x.slugHint || x.title) === key || x.title === key);
         const title = it?.title || key;
